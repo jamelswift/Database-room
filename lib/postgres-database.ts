@@ -28,6 +28,15 @@ export const postgresDatabase = {
       return { Username, DisplayName, ProfileJson, CorrectAnswers, IncorrectAnswers, UpdatedAt };
     });
   },
+  async deleteStudent(username: string, updatedAt: string) {
+    // Match the timestamp shown in the report so a stale page cannot delete a replacement account.
+    const result = await pool().query(
+      `DELETE FROM game_players WHERE "Username" = $1 AND "Role" = 'student'
+       AND date_trunc('milliseconds', "UpdatedAt") = $2::timestamptz`,
+      [username, updatedAt],
+    );
+    return result.rowCount === 1;
+  },
   async register(row: PlayerRow) {
     try {
       await pool().query(`INSERT INTO game_players ("Username", "DisplayName", "Role", "PasswordHash", "ProfileJson", "CorrectAnswers", "IncorrectAnswers", "Revision", "UpdatedAt") VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)`,

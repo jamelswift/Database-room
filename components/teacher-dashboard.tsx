@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { teacherReport } from '@/lib/game-client';
+import { gameRequest, teacherReport } from '@/lib/game-client';
 import { CURRICULUM_LEVEL_COUNT, CURRICULUM_MAP_NODES } from './database-city-data';
 import type { StudentReport } from '@/lib/weekly-scores';
 import { weeklyScoresCsv } from '@/lib/sheets-export';
@@ -52,6 +52,31 @@ export function TeacherDashboard() {
     const timer = setInterval(() => { void refresh(controller.signal); }, 3000);
     return () => { controller.abort(); clearInterval(timer); };
   }, [refresh]);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const deleteStudent = async ({ username, name, updatedAt }: StudentReport) => {
+    const confirmation = window.prompt(
+      `ลบบัญชีของ ${name} (${username}) พร้อมคะแนนและความคืบหน้าทั้งหมดอย่างถาวร?\nกู้คืนไม่ได้ กรุณาพิมพ์ ${username} เพื่อยืนยัน`
+    );
+    if (confirmation === null) return;
+    if (confirmation !== username) {
+      setNotice('ชื่อบัญชีไม่ตรงกัน ระบบจึงยกเลิกการลบ');
+      return;
+    }
+    setDeleting(true);
+    setNotice('');
+    try {
+      await gameRequest({ action: 'deleteStudent', username, updatedAt });
+      setStudents(list => list.filter(student => student.username !== username));
+      setSelected(current => current === username ? '' : current);
+      setNotice(`ลบบัญชี ${username} และข้อมูลในฐานข้อมูลแล้ว`);
+    } catch (failure) {
+      setNotice(failure instanceof Error ? failure.message : 'ลบบัญชีไม่สำเร็จ');
+    } finally {
+      setDeleting(false);
+      void refresh();
+    }
+  };
   const filtered = students.filter(s => `${s.name} ${s.username}`.toLowerCase().includes(search.toLowerCase()));
   const detail = students.find(s => s.username === selected);
   const download = () => {
@@ -111,8 +136,13 @@ export function TeacherDashboard() {
       <p className="mt-3 text-sm text-slate-400">{refreshed && `โหลดสำเร็จล่าสุด ${refreshed} (เวลาไทย) • `}คลิกชื่อนักเรียนเพื่อดูครบทุกสัปดาห์</p>
       <p className="mt-2 text-sm text-amber-200">คะแนนเดิมที่ยังไม่ระบุสัปดาห์จะไม่ถูกนำมาแบ่งย้อนหลัง เครื่องหมาย — หมายถึงยังไม่มีคะแนนของสัปดาห์นั้น</p>
     </div>
+    {notice && <p role="status" className="rounded-lg bg-slate-800 p-3 text-amber-200">{notice}</p>}
     {detail && <div className="rounded-2xl border border-slate-600 bg-slate-800 p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="text-xl font-bold">{detail.name} • {detail.username}</h3><button type="button" className="rounded-lg bg-slate-700 px-3 py-2" onClick={() => setSelected('')}>ปิดรายละเอียด</button></div>
+      <button type="button" disabled={deleting} onClick={() => void deleteStudent(detail)}
+        className="mt-3 rounded-lg bg-red-700 px-4 py-2 font-bold text-white hover:bg-red-800 disabled:opacity-50">
+        {deleting ? 'กำลังลบ…' : 'ลบนักเรียน'}
+      </button>
       <p className="my-3 text-slate-300">รวมตอบถูก {detail.answerStats.correct} • ตอบผิด {detail.answerStats.incorrect} • คำตอบที่ยังไม่ระบุสัปดาห์ {detail.unassignedAnswers}</p>
       <WeeklyScoreChart students={[detail]} title={`กราฟรายสัปดาห์ของ ${detail.name}`} week={week} onSelectWeek={setWeek} />
       <div className="overflow-x-auto"><table className="w-full min-w-[550px] text-left"><thead><tr><th className="p-3">สัปดาห์</th><th className="p-3">ตอบถูก</th><th className="p-3">ตอบผิด</th><th className="p-3">ความแม่นยำ</th><th className="p-3">สถานะ</th></tr></thead><tbody>

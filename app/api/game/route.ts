@@ -56,6 +56,19 @@ export async function POST(request: NextRequest) {
     const token = request.cookies.get(cookieName)?.value;
     const row = await sessionPlayer(token);
     if (!row) throw new RequestError('กรุณาเข้าสู่ระบบอีกครั้ง', 401);
+    if (body.action === 'deleteStudent') {
+      if (row.Role !== 'teacher') throw new RequestError('เฉพาะบัญชีครูเท่านั้น', 403);
+      const { username, updatedAt } = body;
+      if (typeof username !== 'string' || !/^[a-z0-9_.-]{1,64}$/.test(username)
+        || typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))
+        || new Date(updatedAt).toISOString() !== updatedAt) {
+        throw new RequestError('ข้อมูลบัญชีนักเรียนไม่ถูกต้อง');
+      }
+      if (!await database.deleteStudent(username, updatedAt)) {
+        throw new RequestError('ไม่พบบัญชีนักเรียนหรือข้อมูลเปลี่ยนไป กรุณาตรวจสอบรายชื่ออีกครั้ง', 409);
+      }
+      return json({ ok: true });
+    }
     if (body.action === 'logout') {
       await database.revokeSession(tokenHash(token!));
       const response = json({ ok: true });

@@ -16,5 +16,5 @@ export default defineConfig({
     }
     // Existing branch: no changes
     return {};
-  },
+  }
 });
