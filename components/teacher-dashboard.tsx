@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gameRequest, teacherReport } from '@/lib/game-client';
 import { CURRICULUM_LEVEL_COUNT, CURRICULUM_MAP_NODES } from './database-city-data';
-import type { StudentReport } from '@/lib/weekly-scores';
+import { isFullScore, type StudentReport } from '@/lib/weekly-scores';
 import { weeklyScoresCsv } from '@/lib/sheets-export';
 import { WeeklyScoreChart } from './weekly-score-chart';
 import { TotalScoreChart } from './total-score-chart';
@@ -90,13 +90,14 @@ export function TeacherDashboard() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const cells = (student: StudentReport, currentWeek: number) => {
-    const score = student.weeklyScores[currentWeek];
+    const raw = student.weeklyScores[currentWeek];
+    const score = isFullScore(raw) ? raw : undefined;
     const total = score ? score.correct + score.incorrect : 0;
     return <>
       <td className="p-3 text-emerald-300">{score?.correct ?? '—'}</td>
       <td className="p-3 text-rose-300">{score?.incorrect ?? '—'}</td>
       <td className="p-3">{total ? `${Math.round(score!.correct / total * 100)}%` : '—'}</td>
-      <td className="p-3">{student.completedLevels.includes(currentWeek) ? 'ผ่านแบบฝึกแล้ว' : total ? 'กำลังทำ' : 'ยังไม่มีข้อมูล'}</td>
+      <td className="p-3">{raw && !score ? 'ไม่นับในกราฟ · ข้อมูลเดิม ' + (raw.correct + raw.incorrect) + ' ข้อ' : score ? 'ทำครบแล้ว' : 'ยังไม่มีคะแนน'}</td>
     </>;
   };
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-8">
@@ -115,7 +116,7 @@ export function TeacherDashboard() {
           <input className="mt-1 block rounded-lg border border-slate-600 bg-slate-950 p-2 text-white" placeholder="ชื่อหรือชื่อบัญชี" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
         <button type="button" className="rounded-lg bg-sky-700 px-4 py-2 font-bold" onClick={() => { void refresh(); }}>อัปเดตข้อมูล</button>
-        <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2 font-bold disabled:opacity-50" disabled={loading || !!error || !students.length} onClick={download}>ดาวน์โหลดทุกคนครบ 16 สัปดาห์ (.csv)</button>
+        <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2 font-bold disabled:opacity-50" disabled={loading || !!error || !students.length} onClick={download}>ดาวน์โหลดข้อมูลดิบทุกคนครบ 16 สัปดาห์ (.csv)</button>
       </div>
       {error && <p role="alert" className="mb-3 text-rose-300">{error} {refreshed && 'ตารางด้านล่างเป็นข้อมูลที่โหลดสำเร็จครั้งก่อน'}</p>}
       {loading ? <p role="status">กำลังโหลดข้อมูลนักเรียน…</p> : <>
@@ -143,7 +144,7 @@ export function TeacherDashboard() {
         className="mt-3 rounded-lg bg-red-700 px-4 py-2 font-bold text-white hover:bg-red-800 disabled:opacity-50">
         {deleting ? 'กำลังลบ…' : 'ลบนักเรียน'}
       </button>
-      <p className="my-3 text-slate-300">รวมตอบถูก {detail.answerStats.correct} • ตอบผิด {detail.answerStats.incorrect} • คำตอบที่ยังไม่ระบุสัปดาห์ {detail.unassignedAnswers}</p>
+      <p className="my-3 text-slate-300">ยอดที่บันทึกทั้งหมด (รวมข้อมูลเก่า) • ตอบถูก {detail.answerStats.correct} • ตอบผิด {detail.answerStats.incorrect} • คำตอบที่ยังไม่ระบุสัปดาห์ {detail.unassignedAnswers}</p>
       <WeeklyScoreChart students={[detail]} title={`กราฟรายสัปดาห์ของ ${detail.name}`} week={week} onSelectWeek={setWeek} />
       <div className="overflow-x-auto"><table className="w-full min-w-[550px] text-left"><thead><tr><th className="p-3">สัปดาห์</th><th className="p-3">ตอบถูก</th><th className="p-3">ตอบผิด</th><th className="p-3">ความแม่นยำ</th><th className="p-3">สถานะ</th></tr></thead><tbody>
         {Array.from({ length: CURRICULUM_LEVEL_COUNT }, (_, i) => <tr key={i + 1} className="border-t border-slate-600"><th scope="row" className="p-3">{i + 1}</th>{cells(detail, i + 1)}</tr>)}

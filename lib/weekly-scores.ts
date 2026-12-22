@@ -1,3 +1,5 @@
+import { QUESTIONS_PER_LEVEL } from '../components/unit-quiz-bank';
+
 export type WeeklyScore = { correct: number; incorrect: number };
 export type StudentReport = {
   username: string; name: string; completedLevels: number[];
@@ -21,6 +23,10 @@ export function replaceWeeklyScore(
   };
 }
 
+export function isFullScore(score?: WeeklyScore): score is WeeklyScore {
+  return !!score && score.correct + score.incorrect === QUESTIONS_PER_LEVEL;
+}
+
 export function weeklyChartData(students: StudentReport[], count: number) {
   return Array.from({ length: count }, (_, index) => {
     const week = index + 1;
@@ -28,13 +34,15 @@ export function weeklyChartData(students: StudentReport[], count: number) {
     let incorrect = 0;
     let recorded = 0;
     let completed = 0;
+    let excluded = 0;
     for (const student of students) {
       const score = student.weeklyScores[week];
-      if (score) { correct += score.correct; incorrect += score.incorrect; recorded += 1; }
+      if (isFullScore(score)) { correct += score.correct; incorrect += score.incorrect; recorded += 1; }
+      else if (score) excluded += 1;
       if (student.completedLevels.includes(week)) completed += 1;
     }
     const total = correct + incorrect;
-    return { week, correct, incorrect, recorded, completed, total, accuracy: total ? Math.round(correct / total * 10000) / 100 : null };
+    return { week, correct, incorrect, recorded, excluded, completed, total, accuracy: total ? Math.round(correct / total * 10000) / 100 : null };
   });
 }
 

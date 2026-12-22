@@ -143,19 +143,21 @@ function load(file) {
   assert.ok(weeklyCsv.includes(',2,,,,,FALSE,'));
   const { weeklyChartData } = load(path.join(root, 'lib/weekly-scores.ts'));
   const chart = weeklyChartData([
-    { ...studentReport, weeklyScores: { 1: { correct: 1, incorrect: 0 } }, completedLevels: [1] },
+    { ...studentReport, weeklyScores: { 1: { correct: 1, incorrect: 9 }, 2: { correct: 17, incorrect: 3 }, 3: { correct: 4, incorrect: 1 } }, completedLevels: [1] },
     { ...studentReport, weeklyScores: { 1: { correct: 9, incorrect: 1 }, 3: { correct: 0, incorrect: 0 } }, completedLevels: [] },
   ], 16);
   assert.equal(chart.length, 16);
-  assert.deepEqual(chart[0], { week: 1, correct: 10, incorrect: 1, recorded: 2, completed: 1, total: 11, accuracy: 90.91 });
+  assert.deepEqual(chart[0], { week: 1, correct: 10, incorrect: 10, recorded: 2, excluded: 0, completed: 1, total: 20, accuracy: 50 });
   assert.equal(chart[1].accuracy, null);
   assert.equal(chart[1].recorded, 0);
-  assert.equal(chart[2].recorded, 1);
+  assert.equal(chart[1].excluded, 1);
+  assert.equal(chart[2].excluded, 2);
+  assert.equal(chart[2].recorded, 0);
   assert.equal(chart[2].accuracy, null);
   assert.equal(weeklyChartData([], 16)[0].accuracy, null);
   const { allWeeksTotals } = load(path.join(root, 'lib/weekly-scores.ts'));
   const totalChart = allWeeksTotals([
-    { ...studentReport, username: 'a', weeklyScores: { 1: { correct: 2, incorrect: 1 }, 2: { correct: 6, incorrect: 1 } } },
+    { ...studentReport, username: 'a', weeklyScores: { 1: { correct: 8, incorrect: 2 }, 2: { correct: 6, incorrect: 1 } } },
     { ...studentReport, username: 'b', weeklyScores: {} },
   ], 16);
   assert.deepEqual(totalChart[0], { username: 'a', name: studentReport.name, correct: 8, incorrect: 2, total: 10, recorded: true, accuracy: 80 });

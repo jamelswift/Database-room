@@ -40,6 +40,6 @@ export function TotalScoreChart({ students, selected, onSelectStudent }: {
       </button>)}
     </div>
     {!totals.length && <p className="text-sm text-slate-300">ยังไม่มีนักเรียนในกลุ่มนี้</p>}
-    <p className="mt-3 text-xs text-slate-400">ความยาวแท่งเทียบกับยอดคำตอบสูงสุด {maximum === 1 && !total ? '—' : maximum} ครั้ง • คลิกนักเรียนเพื่อดูรายละเอียด • รวมการเล่นซ้ำ ไม่รวมคะแนนเก่าที่ยังไม่ระบุสัปดาห์</p>
+    <p className="mt-3 text-xs text-slate-400">ความยาวแท่งเทียบกับยอดคำตอบสูงสุด {maximum === 1 && !total ? '—' : maximum} ครั้ง • คลิกนักเรียนเพื่อดูรายละเอียด • นับเฉพาะสัปดาห์ที่มีจำนวนคำตอบตรงกับหนึ่งชุด</p>
   </figure>;
 }
