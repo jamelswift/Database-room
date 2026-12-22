@@ -79,9 +79,8 @@ export async function POST(request: NextRequest) {
     if (!Number.isInteger(body.revision)) throw new RequestError('เวอร์ชันข้อมูลไม่ถูกต้อง');
     const previous = cleanProfile(JSON.parse(row.ProfileJson), row.Username, row.DisplayName);
     const profile = cleanProfile({ ...body.player, weeklyScores: body.player?.weeklyScores ?? previous.weeklyScores }, row.Username, row.DisplayName);
-    for (const [week, score] of Object.entries(previous.weeklyScores)) {
-      const next = profile.weeklyScores[week];
-      if (!next || next.correct < score.correct || next.incorrect < score.incorrect) throw new RequestError('คะแนนรายสัปดาห์สะสมต้องไม่ลดลง');
+    for (const week of Object.keys(previous.weeklyScores)) {
+      if (!profile.weeklyScores[week]) throw new RequestError('ไม่สามารถลบคะแนนรายสัปดาห์ได้');
     }
     await database.savePlayer(row.Username, body.revision, { ProfileJson: JSON.stringify(profile), CorrectAnswers: profile.answerStats.correct, IncorrectAnswers: profile.answerStats.incorrect, UpdatedAt: new Date().toISOString() });
     return json({ revision: body.revision + 1 });

@@ -104,7 +104,7 @@ export function TeacherDashboard() {
       <h2 className="text-2xl font-black text-white">ห้องเรียนของครู</h2>
       <p className="mt-2 text-slate-300">นักเรียนทั้งหมด {students.length} คน • คะแนนตามสัปดาห์บทเรียน 1–16</p>
       <p role="status" className="mt-2 text-sm font-bold text-emerald-300">ตรวจคะแนนจากเซิร์ฟเวอร์ทุก 3 วินาที</p>
-      <p className="mt-1 text-sm text-slate-400">ตอบถูก/ผิดเป็นยอดสะสม รวมการเล่นซ้ำและมินิเกม ไม่ใช่คะแนนสอบหรือคะแนนเต็มประจำสัปดาห์</p>
+      <p className="mt-1 text-sm text-slate-400">เมื่อตอบครบทุกข้อ ระบบจะใช้คะแนนรอบล่าสุดแทนคะแนนเดิมของสัปดาห์นั้น</p>
       <div className="my-5 flex flex-wrap items-end gap-3">
         <label className="text-sm text-slate-200">สัปดาห์บทเรียน
           <select className="mt-1 block rounded-lg border border-slate-600 bg-slate-950 p-2 text-white" value={week} onChange={e => setWeek(Number(e.target.value))}>

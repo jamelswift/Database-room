@@ -64,9 +64,7 @@ begin
      or (p_profile #>> '{answerStats,incorrect}') !~ '^[0-9]{1,7}$' then raise exception 'Invalid totals'; end if;
   correct_total := (p_profile #>> '{answerStats,correct}')::integer;
   incorrect_total := (p_profile #>> '{answerStats,incorrect}')::integer;
-  if correct_total > 1000000 or incorrect_total > 1000000
-    or correct_total < coalesce((previous.profile #>> '{answerStats,correct}')::integer, 0)
-    or incorrect_total < coalesce((previous.profile #>> '{answerStats,incorrect}')::integer, 0) then raise exception 'Totals cannot decrease'; end if;
+  if correct_total > 1000000 or incorrect_total > 1000000 then raise exception 'Score exceeds maximum'; end if;
   for entry in select * from jsonb_each(p_profile -> 'weeklyScores') loop
     score := entry.value;
     if entry.key !~ '^([1-9]|1[0-6])$' or jsonb_typeof(score) <> 'object'
@@ -81,8 +79,7 @@ begin
   if weekly_correct > correct_total or weekly_incorrect > incorrect_total then raise exception 'Weekly scores exceed totals'; end if;
   for entry in select * from jsonb_each(coalesce(previous.profile -> 'weeklyScores', '{}'::jsonb)) loop
     score := p_profile -> 'weeklyScores' -> entry.key;
-    if score is null or (score ->> 'correct')::integer < (entry.value ->> 'correct')::integer
-      or (score ->> 'incorrect')::integer < (entry.value ->> 'incorrect')::integer then raise exception 'Weekly scores cannot decrease'; end if;
+    if score is null then raise exception 'Missing weekly score'; end if;
   end loop;
   count_levels := jsonb_array_length(p_profile -> 'completedLevels');
   if count_levels > 16 then raise exception 'Invalid levels'; end if;

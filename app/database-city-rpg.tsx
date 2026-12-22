@@ -10,6 +10,7 @@ import { PixelDetectiveAvatar } from '@/components/pixel-detective-avatar';
 import { completePlayerLevel } from '@/lib/player-progress';
 import { gameRequest } from '@/lib/game-client';
 import { LOCAL_MODE, assetPath } from '@/lib/deployment';
+import { replaceWeeklyScore } from '@/lib/weekly-scores';
 import { scoresCsv } from '@/lib/sheets-export';
 import { useGameAudio } from '@/components/use-game-audio';
 import { GameAudioControls } from '@/components/game-audio-controls';
@@ -294,21 +295,15 @@ export default function App() {
     }, 700);
   };
 
-  const recordAnswer = (correct) => {
+  const recordAnswer = (correct, isQuiz = false) => {
     audio.play(correct ? 'correct' : 'incorrect');
+    if (isQuiz && quizRound !== QUESTIONS_PER_LEVEL - 1) return;
+
+    const hits = (isQuiz ? quizCorrectCount : 0) + Number(correct);
+    const score = { correct: hits, incorrect: (isQuiz ? QUESTIONS_PER_LEVEL : 1) - hits };
     setPlayer(previous => previous ? {
       ...previous,
-      weeklyScores: {
-        ...previous.weeklyScores,
-        [activeLevelNum]: {
-          correct: (previous.weeklyScores?.[activeLevelNum]?.correct ?? 0) + (correct ? 1 : 0),
-          incorrect: (previous.weeklyScores?.[activeLevelNum]?.incorrect ?? 0) + (correct ? 0 : 1),
-        },
-      },
-      answerStats: {
-        correct: (previous.answerStats?.correct ?? 0) + (correct ? 1 : 0),
-        incorrect: (previous.answerStats?.incorrect ?? 0) + (correct ? 0 : 1),
-      },
+      ...replaceWeeklyScore(previous, activeLevelNum, score),
     } : previous);
   };
 
@@ -991,7 +986,7 @@ export default function App() {
                               onClick={() => {
                                 if (userSelectedOption !== null || quizSuccess === true) return;
                                 setUserSelectedOption(idx);
-                                recordAnswer(idx === quizCorrectIndex);
+                                recordAnswer(idx === quizCorrectIndex, true);
                                 if (idx === quizCorrectIndex) {
                                   setQuizCorrectCount(count => count + 1);
                                 }

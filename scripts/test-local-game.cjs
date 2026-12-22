@@ -56,6 +56,12 @@ function load(file) {
   assert.equal((await reloaded()).player, null);
   await assert.rejects(reloaded({ action: 'login', username: 'test.student', password: 'wrong' }), error => error.status === 401);
   assert.equal((await reloaded({ action: 'login', username: 'test.student', password: 'test-password' })).player.revision, 1);
+  const { replaceWeeklyScore } = load(path.join(root, 'lib/weekly-scores.ts'));
+  const retry = replaceWeeklyScore(player, 1, { correct: 1, incorrect: 2 });
+  await reloaded({ action: 'save', player: { ...player, ...retry }, revision: 1 });
+  const saved = (await reloaded()).player;
+  assert.deepEqual(saved.answerStats, { correct: 1, incorrect: 2 });
+  assert.deepEqual(saved.weeklyScores[1], saved.answerStats);
   await reloaded({ action: 'register', username: 'second', name: 'Second', password: 'second-password' });
   assert.equal((await reloaded()).accounts.length, 2);
   const concurrent = await Promise.allSettled([reloaded({ action: 'register', username: 'third', name: 'Third', password: 'p' }), reloaded({ action: 'register', username: 'third', name: 'Third', password: 'p' })]);

@@ -5,6 +5,22 @@ export type StudentReport = {
   unassignedAnswers: number; updatedAt: string;
 };
 
+export function replaceWeeklyScore(
+  player: { answerStats: WeeklyScore; weeklyScores?: Record<string, WeeklyScore> },
+  week: number,
+  score: WeeklyScore,
+) {
+  const old = player.weeklyScores?.[week];
+  // Preserve older answers that were never assigned to a week.
+  return {
+    weeklyScores: { ...player.weeklyScores, [week]: score },
+    answerStats: {
+      correct: player.answerStats.correct - (old?.correct ?? 0) + score.correct,
+      incorrect: player.answerStats.incorrect - (old?.incorrect ?? 0) + score.incorrect,
+    },
+  };
+}
+
 export function weeklyChartData(students: StudentReport[], count: number) {
   return Array.from({ length: count }, (_, index) => {
     const week = index + 1;
