@@ -80,6 +80,19 @@ begin
   for entry in select * from jsonb_each(coalesce(previous.profile -> 'weeklyScores', '{}'::jsonb)) loop
     score := p_profile -> 'weeklyScores' -> entry.key;
     if score is null then raise exception 'Missing weekly score'; end if;
+    if (entry.value ->> 'correct')::integer + (entry.value ->> 'incorrect')::integer > 0
+       and (score -> 'correct' <> entry.value -> 'correct' or score -> 'incorrect' <> entry.value -> 'incorrect') then
+      if (score ->> 'correct')::integer + (score ->> 'incorrect')::integer <> 10
+         or (score ->> 'correct')::bigint * (entry.value ->> 'incorrect')::bigint
+            <= (entry.value ->> 'correct')::bigint * (score ->> 'incorrect')::bigint then
+        raise exception 'Weekly score must improve';
+      end if;
+      if (entry.value ->> 'correct')::integer + (entry.value ->> 'incorrect')::integer <> 10
+         and score -> 'original' is distinct from entry.value then raise exception 'Missing original counts'; end if;
+    end if;
+    if entry.value ? 'original' and score -> 'original' is distinct from entry.value -> 'original' then
+      raise exception 'Cannot overwrite original counts';
+    end if;
   end loop;
   count_levels := jsonb_array_length(p_profile -> 'completedLevels');
   if count_levels > 16 then raise exception 'Invalid levels'; end if;

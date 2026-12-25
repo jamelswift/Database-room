@@ -1,3 +1,4 @@
+import { checkWeeklyUpdate } from '@/lib/weekly-scores';
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database';
 import { cleanProfile, findPlayer, newSession, passwordHash, passwordMatches, publicPlayer, RequestError, sessionPlayer, tokenHash } from '@/lib/game-store';
@@ -79,9 +80,7 @@ export async function POST(request: NextRequest) {
     if (!Number.isInteger(body.revision)) throw new RequestError('เวอร์ชันข้อมูลไม่ถูกต้อง');
     const previous = cleanProfile(JSON.parse(row.ProfileJson), row.Username, row.DisplayName);
     const profile = cleanProfile({ ...body.player, weeklyScores: body.player?.weeklyScores ?? previous.weeklyScores }, row.Username, row.DisplayName);
-    for (const week of Object.keys(previous.weeklyScores)) {
-      if (!profile.weeklyScores[week]) throw new RequestError('ไม่สามารถลบคะแนนรายสัปดาห์ได้');
-    }
+    if (!checkWeeklyUpdate(previous.weeklyScores, profile.weeklyScores)) throw new RequestError('ไม่สามารถลบหรือลดคะแนนรายสัปดาห์ได้');
     await database.savePlayer(row.Username, body.revision, { ProfileJson: JSON.stringify(profile), CorrectAnswers: profile.answerStats.correct, IncorrectAnswers: profile.answerStats.incorrect, UpdatedAt: new Date().toISOString() });
     return json({ revision: body.revision + 1 });
   } catch (error) { return failure(error); }

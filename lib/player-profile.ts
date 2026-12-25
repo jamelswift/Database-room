@@ -1,5 +1,5 @@
 import { DEFAULT_PLAYER, CURRICULUM_LEVEL_COUNT } from '../components/database-city-data';
-import { validWeeklyScores } from './weekly-scores';
+import { assignedCounts, validWeeklyScores } from './weekly-scores';
 import { RequestError } from './request-error';
 
 export function cleanProfile(input: any, username: string, name: string) {
@@ -17,7 +17,7 @@ export function cleanProfile(input: any, username: string, name: string) {
   try { weeklyScores = validWeeklyScores(input?.weeklyScores, CURRICULUM_LEVEL_COUNT); }
   catch { throw new RequestError('ข้อมูลคะแนนรายสัปดาห์ไม่ถูกต้อง'); }
   const answerStats = { correct: integer(input?.answerStats?.correct, 1000000), incorrect: integer(input?.answerStats?.incorrect, 1000000) };
-  const weeklyTotals = Object.values(weeklyScores).reduce((sum, score) => ({ correct: sum.correct + score.correct, incorrect: sum.incorrect + score.incorrect }), { correct: 0, incorrect: 0 });
+  const weeklyTotals = assignedCounts(weeklyScores);
   if (weeklyTotals.correct > answerStats.correct || weeklyTotals.incorrect > answerStats.incorrect) throw new RequestError('คะแนนรายสัปดาห์เกินคะแนนรวม');
   return {
     ...defaults, username, name, character, completedLevels,

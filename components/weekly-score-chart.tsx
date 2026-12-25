@@ -1,40 +1,60 @@
 'use client';
 
+import { useId, useState } from 'react';
 import { weeklyChartData, type StudentReport } from '@/lib/weekly-scores';
 import { CURRICULUM_LEVEL_COUNT } from './database-city-data';
-import { QUESTIONS_PER_LEVEL } from './unit-quiz-bank';
 
 export function WeeklyScoreChart({ students, title, week, onSelectWeek }: {
   students: StudentReport[]; title: string; week: number; onSelectWeek: (week: number) => void;
 }) {
+  const id = useId();
+  const [mode, setMode] = useState<'answers' | 'accuracy'>('answers');
   const points = weeklyChartData(students, CURRICULUM_LEVEL_COUNT);
-  const columns = 'grid grid-cols-[1fr_1fr_1fr_1fr_1.2fr] sm:grid-cols-[5rem_5rem_1fr_5rem_5rem_6rem] items-center gap-1 px-1 py-2 text-center';
-  return <figure className="my-5 rounded-2xl border border-slate-600 bg-slate-950/70 p-3 sm:p-5">
-    <figcaption className="font-bold text-white">{title}</figcaption>
-    <p className="my-2 text-sm text-slate-300">นับคนละ {QUESTIONS_PER_LEVEL} ข้อต่อสัปดาห์ • แถบสีแสดงสัดส่วนถูกและผิดจากคนที่นับคะแนน • เลือกสัปดาห์เพื่อดูรายคน</p>
-    <div className={columns + ' text-xs text-slate-300 sm:text-sm'}>
-      <span>สัปดาห์</span><span>นับ (คน)</span><span className="hidden sm:block">สัดส่วนคำตอบ</span>
-      <span className="text-emerald-300">ถูก (ข้อ)</span><span className="text-rose-300">ผิด (ข้อ)</span><span>ถูก (%)</span>
+  const selected = points[week - 1];
+  const maximum = mode === 'accuracy' ? 100 : Math.max(1, ...points.flatMap(p => [p.correct, p.incorrect]));
+  const scale = (value: number) => value / maximum * 160;
+  const hasAnswers = points.some(p => p.total > 0);
+  const left = 55;
+  const step = 48;
+  const baseline = 195;
+  return <figure className="my-5 rounded-2xl border border-slate-600 bg-slate-950/70 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <figcaption id={`${id}-title`} className="font-bold text-white">{title}</figcaption>
+      <div className="flex gap-2" aria-label="รูปแบบกราฟ">
+        <button type="button" aria-pressed={mode === 'answers'} className={`rounded-lg px-3 py-2 text-sm ${mode === 'answers' ? 'bg-sky-700' : 'bg-slate-800'}`} onClick={() => setMode('answers')}>คะแนน</button>
+        <button type="button" aria-pressed={mode === 'accuracy'} className={`rounded-lg px-3 py-2 text-sm ${mode === 'accuracy' ? 'bg-sky-700' : 'bg-slate-800'}`} onClick={() => setMode('accuracy')}>ร้อยละ (%)</button>
+      </div>
     </div>
-    {points.map(point => {
-      const active = point.week === week;
-      return <button type="button" key={point.week} aria-pressed={active} onClick={() => onSelectWeek(point.week)}
-        aria-label={`สัปดาห์ ${point.week} นับ ${point.recorded} คน ${point.total ? 'ถูก ' + point.correct + ' ผิด ' + point.incorrect + ' ข้อ ถูก ' + point.accuracy + '%' : 'ไม่มีคะแนนที่นับได้'} ไม่นับข้อมูลเดิม ${point.excluded} คน`}
-        className={columns + ' w-full rounded-lg border text-sm tabular-nums focus-visible:outline-sky-300 ' + (active ? 'border-sky-400 bg-sky-900/50' : 'border-transparent even:bg-slate-800/40 hover:border-slate-500')}>
-        <span className="font-bold text-white">{point.week}</span>
-        <span className="text-slate-300">{point.recorded}/{students.length}</span>
-        <span className="col-span-full row-start-2 flex h-2 overflow-hidden rounded-full bg-slate-700 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:h-3">
-          {point.total > 0 && <>
-            <span className="bg-emerald-400" style={{ flex: point.correct }} />
-            <span className="bg-rose-400" style={{ flex: point.incorrect }} />
-          </>}
-        </span>
-        <span className="font-bold text-emerald-300">{point.total ? point.correct : '—'}</span>
-        <span className="font-bold text-rose-300">{point.total ? point.incorrect : '—'}</span>
-        <span className="text-white">{point.accuracy === null ? '—' : point.accuracy + '%'}</span>
-        {point.excluded > 0 && <span className="col-span-full text-left text-xs text-amber-200">ไม่นับข้อมูลเดิม {point.excluded} คน เพราะจำนวนคำตอบไม่ตรงกับ {QUESTIONS_PER_LEVEL} ข้อ</span>}
-      </button>;
-    })}
-    <p className="mt-3 text-xs text-slate-400">— ยังไม่มีคะแนนที่นับได้ • ข้อมูลเก่าที่รวมหลายรอบแยกคะแนนล่าสุดไม่ได้ เมื่อทำครบอีกครั้งระบบจะแทนที่ยอดเดิม</p>
+    <p className="mt-2 text-sm text-slate-400">{mode === 'answers' ? 'สีเขียว = คะแนนถูก • สีชมพู = คะแนนผิด' : 'สีฟ้า = คะแนนถูก ÷ คะแนนเต็ม × 100 • ไม่มีคะแนนจะแสดง —'} • คลิกสัปดาห์เพื่อดูตาราง</p>
+    <div className="mt-3 overflow-x-auto">
+      <svg viewBox="0 0 850 245" className="w-full min-w-[700px]" role="group" aria-labelledby={`${id}-title`}>
+        {[0, 1, 2, 3, 4].map(tick => {
+          const value = maximum * tick / 4;
+          const y = baseline - scale(value);
+          return <g key={tick}><line x1={left - 10} y1={y} x2={825} y2={y} stroke="#334155" /><text x={left - 16} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">{mode === 'accuracy' ? `${value}%` : Number(value.toFixed(1))}</text></g>;
+        })}
+        {points.map((point, index) => {
+          const x = left + index * step;
+          const active = point.week === week;
+          const description = `สัปดาห์ ${point.week}: ${point.recorded ? `คะแนนถูก ${Number(point.correct.toFixed(2))} คะแนน คะแนนผิด ${Number(point.incorrect.toFixed(2))} คะแนน` : 'ยังไม่มีคะแนน'} ร้อยละ ${point.accuracy === null ? 'ยังไม่มีข้อมูล' : point.accuracy + '%'} ผ่านแบบฝึก ${point.completed} คน`;
+          return <g key={point.week} role="button" tabIndex={0} aria-label={description} aria-pressed={active}
+            onClick={() => onSelectWeek(point.week)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectWeek(point.week); } }}
+            className="cursor-pointer outline-none focus:[&>rect:first-of-type]:stroke-sky-300">
+            <title>{description}</title>
+            <rect x={x - 5} y={24} width={43} height={196} rx={6} fill={active ? '#0c4a6e' : 'transparent'} stroke={active ? '#38bdf8' : 'transparent'} />
+            {mode === 'answers' ? <>
+              <rect x={x} y={baseline - scale(point.correct)} width={14} height={scale(point.correct)} rx={2} fill="#34d399" />
+              <rect x={x + 17} y={baseline - scale(point.incorrect)} width={14} height={scale(point.incorrect)} rx={2} fill="#fb7185" />
+              {!point.recorded && <text x={x + 15} y={baseline - 8} textAnchor="middle" fill="#64748b" fontSize="13">—</text>}
+            </> : point.accuracy !== null ? <rect x={x + 4} y={baseline - scale(point.accuracy)} width={23} height={scale(point.accuracy)} rx={3} fill="#38bdf8" />
+              : <text x={x + 15} y={baseline - 8} textAnchor="middle" fill="#64748b" fontSize="13">—</text>}
+            <text x={x + 15} y={214} textAnchor="middle" fill={active ? '#e0f2fe' : '#cbd5e1'} fontSize="12">{point.week}</text>
+          </g>;
+        })}
+        <text x={435} y={240} textAnchor="middle" fill="#94a3b8" fontSize="12">สัปดาห์บทเรียน</text>
+      </svg>
+    </div>
+    {selected && <p aria-live="polite" className="mt-2 text-sm text-slate-200">สัปดาห์ {week} • คะแนนถูก {selected.recorded ? Number(selected.correct.toFixed(2)) : '—'} • คะแนนผิด {selected.recorded ? Number(selected.incorrect.toFixed(2)) : '—'} • ร้อยละ {selected.accuracy === null ? '—' : `${selected.accuracy}%`} • ผ่านแบบฝึก {selected.completed}/{students.length} คน</p>}
+    {!hasAnswers && <p className="mt-2 text-sm text-slate-400">ยังไม่มีคะแนน</p>}
   </figure>;
 }

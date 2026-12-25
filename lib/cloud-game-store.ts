@@ -1,3 +1,4 @@
+import { assignedCounts, checkWeeklyUpdate } from './weekly-scores';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase-client';
 import { cleanProfile } from './player-profile';
@@ -58,6 +59,7 @@ export async function cloudGameRequest(body?: any, client = getSupabase()): Prom
   }
   if (body.action !== 'save') throw new RequestError('คำสั่งไม่ถูกต้อง');
   const profile = cleanProfile(body.player, row.username, row.display_name);
+  if (!checkWeeklyUpdate(publicCloudPlayer(row).weeklyScores, profile.weeklyScores)) throw new RequestError('ไม่สามารถลบหรือลดคะแนนรายสัปดาห์ได้');
   const result = await client.rpc('save_game_profile', { p_profile: profile, p_revision: body.revision });
   if (result.error) fail(result.error);
   return { revision: result.data };
@@ -76,7 +78,7 @@ export async function cloudTeacherReport(client = getSupabase()): Promise<{ stud
   }
   return { students: records.map(row => {
     const player = publicCloudPlayer(row);
-    const assigned = Object.values(player.weeklyScores).reduce((sum, score) => sum + score.correct + score.incorrect, 0);
-    return { username: player.username, name: player.name, completedLevels: player.completedLevels, answerStats: player.answerStats, weeklyScores: player.weeklyScores, unassignedAnswers: player.answerStats.correct + player.answerStats.incorrect - assigned, updatedAt: row.updated_at };
+    const assigned = assignedCounts(player.weeklyScores);
+    return { username: player.username, name: player.name, completedLevels: player.completedLevels, answerStats: player.answerStats, weeklyScores: player.weeklyScores, unassignedAnswers: player.answerStats.correct + player.answerStats.incorrect - assigned.correct - assigned.incorrect, updatedAt: row.updated_at };
   }) };
 }

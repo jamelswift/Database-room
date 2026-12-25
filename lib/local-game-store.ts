@@ -1,3 +1,4 @@
+import { checkWeeklyUpdate } from './weekly-scores';
 import { cleanProfile } from './player-profile';
 import { RequestError } from './request-error';
 import { BASE_PATH } from './deployment';
@@ -56,9 +57,7 @@ async function request(body?: any): Promise<any> {
   if (body.action !== 'save') throw new RequestError('คำสั่งไม่ถูกต้อง');
   if (body.revision !== active.revision) throw new RequestError('ข้อมูลถูกแก้ไขจากอีกหน้าต่าง กรุณารีเฟรชก่อนเล่นต่อ', 409);
   const profile = cleanProfile({ ...body.player, weeklyScores: body.player?.weeklyScores ?? active.profile.weeklyScores }, active.profile.username, active.profile.name);
-  for (const week of Object.keys(active.profile.weeklyScores)) {
-    if (!profile.weeklyScores[week]) throw new RequestError('ไม่สามารถลบคะแนนรายสัปดาห์ได้');
-  }
+  if (!checkWeeklyUpdate(active.profile.weeklyScores, profile.weeklyScores)) throw new RequestError('ไม่สามารถลบหรือลดคะแนนรายสัปดาห์ได้');
   active.profile = profile;
   active.revision++;
   write(store);

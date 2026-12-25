@@ -6,7 +6,7 @@ type Account = {
   answerStats?: { correct?: number; incorrect?: number };
 };
 
-function textCell(value: string) {
+export function textCell(value: string) {
   // Quoting alone does not prevent spreadsheet formula execution.
   const safe = /^[\s\uFEFF]*[=+@-]/u.test(value) || /^[\t\r\n]/u.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;

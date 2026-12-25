@@ -37,6 +37,8 @@ const path = require('node:path');
     assert.equal(stored.profile.xp, 100);
     await assert.rejects(save(profile, 0), error => error.code === 'P0002');
     await assert.rejects(save({ ...profile, weeklyScores: {} }, 1));
+    const lower = { correct: 6, incorrect: 4 };
+    await assert.rejects(save({ ...profile, answerStats: lower, weeklyScores: { 1: lower } }, 1), /Weekly score must improve/);
     await assert.rejects(save({ ...profile, answerStats: { correct: 1, incorrect: 1 } }, 1));
     await assert.rejects(save({ ...profile, weeklyScores: { 17: { correct: 1, incorrect: 0 } } }, 1));
     await assert.rejects(save({ ...profile, completedLevels: [1, 3] }, 1));

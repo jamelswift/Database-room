@@ -141,26 +141,64 @@ function load(file) {
   assert.ok(weeklyCsv.includes('"test.student-week-1"'));
   assert.ok(weeklyCsv.includes(',1,3,1,4,75,TRUE,'));
   assert.ok(weeklyCsv.includes(',2,,,,,FALSE,'));
+  const { periods, periodReport, periodCsv } = load(path.join(root, 'lib/period-report.ts'));
+  const roster = [
+    { username: 'a', studentId: '1', name: '=a', weeklyScores: { 4: { correct: 7, incorrect: 3 }, 5: { correct: 10, incorrect: 0 } } },
+    { username: 'b', studentId: '2', name: 'ข', weeklyScores: { 1: { correct: 0, incorrect: 10 } } },
+    { username: 'c', studentId: '3', name: 'ค', weeklyScores: {} },
+  ];
+  const groups = periods.map(p => periodReport(roster, p));
+  assert.deepEqual(groups[0].rows[0].slice(3), ['7.00', '10', '70.00', 'ผ่าน']);
+  assert.deepEqual(groups[0].rows[1].slice(3), ['0.00', '10', '0.00', 'ไม่ผ่าน']);
+  assert.deepEqual(groups[0].rows[2].slice(3), ['', '', '', '']);
+  assert.deepEqual(groups[0].footer.map(row => row[3]), ['7.00', '3.50', '4.95', '1', '']);
+  assert.equal(groups[0].footer[4][5], '50.00');
+  assert.equal(groups[1].rows[0][3], '10.00');
+  assert.equal(groups[1].footer[2][3], '');
+  assert.equal(groups[3].footer[4][5], '');
+  const adjusted = periodReport(roster, periods[0], undefined, true);
+  assert.deepEqual(adjusted.rows[1].slice(3), ['7.00', '10', '70.00', 'ผ่าน', '0.00', '7.00']);
+  assert.equal(adjusted.rows[0][8], '0.00');
+  assert.equal(adjusted.rows[2][8], '');
+  assert.equal(adjusted.footer[4][5], '100.00');
+  assert.equal(periodReport(roster, periods[0]).rows[1][3], '0.00');
+  const capped = periodReport(roster, periods[1], undefined, 'proportional');
+  assert.deepEqual(capped.rows[0].slice(3), ['9.50', '10', '95.00', 'ผ่าน', '10.00', '0.00', '0.50']);
+  assert.ok(capped.footer.every(row => row.length === capped.headers.length));
+  const post = periodReport(roster, null, new Map([['a', 14], ['b', 13]]));
+  assert.deepEqual(post.rows.map(row => row[6]), ['ผ่าน', 'ไม่ผ่าน', '']);
+  assert.equal(post.footer[4][5], '50.00');
+  assert.throws(() => periodReport(roster, null, new Map([['a', 21]])), RangeError);
+  assert.equal(periodCsv(groups).charCodeAt(0), 0xfeff);
+  assert.equal(periodCsv(groups).split('รหัสประจำตัว').length, 5);
+  assert.ok(periodCsv([post]).includes("'=a"));
   const { weeklyChartData } = load(path.join(root, 'lib/weekly-scores.ts'));
   const chart = weeklyChartData([
     { ...studentReport, weeklyScores: { 1: { correct: 1, incorrect: 9 }, 2: { correct: 17, incorrect: 3 }, 3: { correct: 4, incorrect: 1 } }, completedLevels: [1] },
     { ...studentReport, weeklyScores: { 1: { correct: 9, incorrect: 1 }, 3: { correct: 0, incorrect: 0 } }, completedLevels: [] },
   ], 16);
   assert.equal(chart.length, 16);
-  assert.deepEqual(chart[0], { week: 1, correct: 10, incorrect: 10, recorded: 2, excluded: 0, completed: 1, total: 20, accuracy: 50 });
-  assert.equal(chart[1].accuracy, null);
-  assert.equal(chart[1].recorded, 0);
-  assert.equal(chart[1].excluded, 1);
-  assert.equal(chart[2].excluded, 2);
-  assert.equal(chart[2].recorded, 0);
-  assert.equal(chart[2].accuracy, null);
+  assert.deepEqual(chart[0], { week: 1, correct: 10, incorrect: 10, recorded: 2, legacy: 0, completed: 1, total: 20, accuracy: 50 });
+  assert.equal(chart[1].accuracy, 85);
+  assert.equal(chart[1].recorded, 1);
+  assert.equal(chart[1].legacy, 1);
+  assert.equal(chart[2].recorded, 1);
+  assert.equal(chart[2].accuracy, 80);
+  const { replaceWeeklyScore } = load(path.join(root, 'lib/weekly-scores.ts'));
+  const old = { weeklyScores: { 1: { correct: 17, incorrect: 3 } }, answerStats: { correct: 19, incorrect: 4 } };
+  assert.deepEqual(replaceWeeklyScore(old, 1, { correct: 8, incorrect: 2 }), old);
+  const higher = replaceWeeklyScore(old, 1, { correct: 9, incorrect: 1 });
+  assert.deepEqual(higher.weeklyScores[1].original, old.weeklyScores[1]);
+  assert.deepEqual(higher.answerStats, { correct: 28, incorrect: 5 });
+  assert.deepEqual(replaceWeeklyScore(higher, 1, { correct: 9, incorrect: 1 }), higher);
+  assert.deepEqual(replaceWeeklyScore(higher, 1, { correct: 1, incorrect: 9 }), higher);
   assert.equal(weeklyChartData([], 16)[0].accuracy, null);
   const { allWeeksTotals } = load(path.join(root, 'lib/weekly-scores.ts'));
   const totalChart = allWeeksTotals([
-    { ...studentReport, username: 'a', weeklyScores: { 1: { correct: 8, incorrect: 2 }, 2: { correct: 6, incorrect: 1 } } },
+    { ...studentReport, username: 'a', weeklyScores: { 1: { correct: 8, incorrect: 2 }, 2: { correct: 6, incorrect: 2 } } },
     { ...studentReport, username: 'b', weeklyScores: {} },
   ], 16);
-  assert.deepEqual(totalChart[0], { username: 'a', name: studentReport.name, correct: 8, incorrect: 2, total: 10, recorded: true, accuracy: 80 });
+  assert.deepEqual(totalChart[0], { username: 'a', name: studentReport.name, correct: 15.5, incorrect: 4.5, total: 20, recorded: true, accuracy: 77.5 });
   assert.equal(totalChart[1].recorded, false);
   assert.equal(totalChart[1].accuracy, null);
   assert.deepEqual(allWeeksTotals([], 16), []);

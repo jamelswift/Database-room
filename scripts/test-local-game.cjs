@@ -60,8 +60,17 @@ function load(file) {
   const retry = replaceWeeklyScore(player, 1, { correct: 1, incorrect: 2 });
   await reloaded({ action: 'save', player: { ...player, ...retry }, revision: 1 });
   const saved = (await reloaded()).player;
-  assert.deepEqual(saved.answerStats, { correct: 1, incorrect: 2 });
+  assert.deepEqual(saved.answerStats, { correct: 2, incorrect: 1 });
   assert.deepEqual(saved.weeklyScores[1], saved.answerStats);
+  const improved = replaceWeeklyScore(saved, 1, { correct: 8, incorrect: 2 });
+  await reloaded({ action: 'save', player: { ...saved, ...improved }, revision: 2 });
+  cache.clear();
+  const { localGameRequest: reopen } = load(path.join(root, 'lib/local-game-store.ts'));
+  const best = (await reopen()).player;
+  assert.deepEqual(best.weeklyScores[1], { correct: 8, incorrect: 2, original: { correct: 2, incorrect: 1 } });
+  assert.deepEqual(best.answerStats, { correct: 10, incorrect: 3 });
+  await assert.rejects(reopen({ action: 'save', player: saved, revision: 3 }));
+  assert.deepEqual((await reopen()).player.weeklyScores, best.weeklyScores);
   await reloaded({ action: 'register', username: 'second', name: 'Second', password: 'second-password' });
   assert.equal((await reloaded()).accounts.length, 2);
   const concurrent = await Promise.allSettled([reloaded({ action: 'register', username: 'third', name: 'Third', password: 'p' }), reloaded({ action: 'register', username: 'third', name: 'Third', password: 'p' })]);

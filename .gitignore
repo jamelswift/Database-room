@@ -33,3 +33,5 @@ out/
 .build-system-ca.pem
 /tmp/worksheet-build/
 /scripts/__pycache__/
+
+/data/reports/
